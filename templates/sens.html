@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}감도 변환기{% endblock %}
+{% block content %}
+<h1>감도 변환기</h1>
+<p class="muted">마우스를 바꾸면서 DPI가 달라지거나, 다른 게임으로 옮길 때 같은 손맛(같은 거리에 같은 회전)을 유지하도록 감도를 계산해요.</p>
+
+<div class="grid grid-2" style="margin-top:18px">
+  <div class="card">
+    <h3>지금 쓰는 설정</h3>
+    <div class="form-row"><label class="title">게임</label><select id="fromGame"></select></div>
+    <div class="form-row"><label class="title">인게임 감도</label><input type="number" id="fromSens" step="0.001" value="0.35"></div>
+    <div class="form-row"><label class="title">마우스 DPI</label><input type="number" id="fromDpi" step="50" value="800"></div>
+  </div>
+  <div class="card">
+    <h3>바꿀 설정</h3>
+    <div class="form-row"><label class="title">게임</label><select id="toGame"></select></div>
+    <div class="form-row"><label class="title">마우스 DPI</label><input type="number" id="toDpi" step="50" value="800"></div>
+    <div class="muted small">이렇게 맞추면 돼요</div>
+    <div class="sens-out" id="toSens">-</div>
+    <div class="muted small" id="cm360"></div>
+  </div>
+</div>
+
+<details class="card" style="margin-top:18px">
+  <summary><b>계산 방법</b></summary>
+  <ul class="muted small">
+    <li>게임마다 감도 1일 때 마우스 1카운트당 도는 각도(yaw)가 달라요. 예: CS2 0.022°, 발로란트 0.07°, 오버워치 2 0.0066°</li>
+    <li>360° 회전에 필요한 거리(cm) = 360 ÷ (DPI × 감도 × yaw) × 2.54</li>
+    <li>바꿀 감도 = (지금 DPI × 지금 감도 × 지금 yaw) ÷ (바꿀 DPI × 바꿀 yaw) → 두 설정의 cm/360이 같아져요.</li>
+  </ul>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // 게임별 yaw 값 (감도 1, 마우스 1카운트당 회전 각도)
+  const GAMES = {
+    'CS2': 0.022,
+    '발로란트': 0.07,
+    '오버워치 2': 0.0066,
+    '에이펙스 레전드': 0.022,
+  };
+  const $ = id => document.getElementById(id);
+  for (const sel of [$('fromGame'), $('toGame')]) {
+    for (const g of Object.keys(GAMES)) sel.add(new Option(g, g));
+  }
+  $('toGame').value = '발로란트';
+
+  function calc() {
+    const fs = parseFloat($('fromSens').value), fd = parseFloat($('fromDpi').value), td = parseFloat($('toDpi').value);
+    if (!(fs > 0 && fd > 0 && td > 0)) { $('toSens').textContent = '-'; $('cm360').textContent = ''; return; }
+    const fy = GAMES[$('fromGame').value], ty = GAMES[$('toGame').value];
+    const degPerInch = fd * fs * fy;          // 1인치 움직일 때 도는 각도
+    const toSens = degPerInch / (td * ty);
+    const cm = 360 / degPerInch * 2.54;
+    $('toSens').textContent = toSens.toFixed(3);
+    $('cm360').textContent = `360° 회전 거리: ${cm.toFixed(1)}cm (두 설정 동일)`;
+  }
+  document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', calc));
+  calc();
+</script>
+{% endblock %}

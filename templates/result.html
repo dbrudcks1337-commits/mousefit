@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import shape_badge, mouse_svg %}
+{% block title %}추천 결과{% endblock %}
+{% block content %}
+{# 자(ruler) 그림의 범위: 110mm ~ 135mm #}
+{% macro pos(x) %}{% set c = [[x, 110] | max, 135] | min %}{{ ((c - 110) / 25 * 100) | round(1) }}{% endmacro %}
+
+<h1>추천 결과</h1>
+<div class="card">
+  <div class="summary">
+    <div>
+      <div class="muted small">내 손</div>
+      <div><b>{{ hand_cm }}cm</b> ({{ size_label }}) · {{ grip_label }} · {{ '왼손' if hand == 'left' else '오른손' }}</div>
+      <div class="muted small" style="margin-top:4px">
+        예산 {{ budget | won if budget else '제한 없음' }} · 모양 {{ '상관없음' if shape_pref == 'any' else shape_pref }} · 무게 {{ weight_label }}
+      </div>
+    </div>
+    <div>
+      <div class="muted small">적정 마우스 길이</div>
+      <div class="big">{{ r.ideal }}mm</div>
+      <div class="muted small">{{ r.range[0] }} ~ {{ r.range[1] }}mm 범위면 가장 잘 맞아요</div>
+    </div>
+  </div>
+
+  <div class="ruler" aria-label="적정 길이와 추천 마우스 길이">
+    <div class="bar"></div>
+    <div class="band" style="left: {{ pos(r.range[0]) }}%; width: {{ (pos(r.range[1])|float) - (pos(r.range[0])|float) }}%"></div>
+    {% for m in r.results %}
+    <div class="dot" style="left: {{ pos(m.length_mm) }}%" title="{{ m.model }} {{ m.length_mm }}mm"><b>{{ loop.index }}</b></div>
+    {% endfor %}
+    {% for t in range(110, 136, 5) %}
+    <div class="tick" style="left: {{ pos(t) }}%">{{ t }}mm</div>
+    {% endfor %}
+  </div>
+  <p class="muted small" style="margin:0">초록 구간이 적정 길이, 파란 점이 추천 순위별 마우스 길이예요.</p>
+</div>
+
+{% if r.results and r.results[0].score.size < 30 %}
+<div class="error" style="margin-top:16px">목록에 적정 길이({{ r.ideal }}mm)와 비슷한 마우스가 없어서, 가장 가까운 크기 순으로 보여드려요.</div>
+{% endif %}
+
+{% if not r.results %}
+<div class="card" style="margin-top:16px">
+  <h3>조건에 맞는 마우스가 없어요</h3>
+  <p class="muted">예산을 늘리거나 모양 조건을 '상관없음'으로 바꿔 보세요.</p>
+  <a class="btn ghost" href="{{ url_for('diagnose') }}">다시 진단하기</a>
+</div>
+{% else %}
+<p class="muted small" style="margin:22px 0 10px">
+  후보 {{ r.candidate_count }}개 중 상위 {{ r.results | length }}개
+  {% if r.excluded.budget %}· 예산 초과 {{ r.excluded.budget }}개 제외{% endif %}
+  {% if r.excluded.lefty %}· 왼손 사용으로 비대칭 {{ r.excluded.lefty }}개 제외{% endif %}
+</p>
+
+<div class="grid">
+  {% for m in r.results %}
+  <div class="card result {{ 'first' if loop.first }}">
+    <div class="rank">{{ loop.index }}</div>
+    <div>
+      <div class="muted small">{{ m.brand }}</div>
+      <h3>{{ m.model }}</h3>
+      <div style="margin-top:4px">
+        {{ shape_badge(m.shape) }}
+        <span class="badge">{{ m.length_mm }}mm</span>
+        <span class="badge">{{ m.weight_g }}g</span>
+        <span class="badge">{{ m.price | won }}</span>
+        {% if m.price_check != '확인완료' %}<span class="badge warn" title="{{ m.price_check }}">가격 확인 중</span>{% endif %}
+      </div>
+      <ul>{% for reason in m.score.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+    </div>
+    <div>
+      <div class="score-total">{{ m.score.total }}<span class="muted small">점</span></div>
+      {% for label, val, full in [('크기', m.score.size, 60), ('모양', m.score.shape, 20), ('무게', m.score.weight, 20)] %}
+      <div class="score-row"><span style="width:28px">{{ label }}</span><span class="meter"><i style="width: {{ (val / full * 100) | round }}%"></i></span><span>{{ val }}/{{ full }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div style="margin-top:22px; display:flex; gap:10px; flex-wrap:wrap">
+  <a class="btn" href="{{ url_for('compare') }}?{% for m in r.results[:3] %}id={{ m.id }}&{% endfor %}">상위 3개 비교하기</a>
+  <a class="btn ghost" href="{{ url_for('diagnose') }}">다시 진단하기</a>
+</div>
+
+<details class="card" style="margin-top:22px">
+  <summary><b>점수는 이렇게 계산해요</b></summary>
+  <ul class="muted small">
+    <li>적정 길이 = 122mm + (손 길이 − 18.25cm) × 3.5mm + 그립 보정(팜 +4mm · 클로 0 · 핑거팁 −5mm)</li>
+    <li>크기 60점: 적정 길이 ±3mm 안이면 만점, 그 밖으로 1mm 멀어질 때마다 6점 감점</li>
+    <li>모양 20점: 원하는 모양과 같으면 만점 · 무게 20점: 원하는 구간에서 1g 벗어날 때마다 2점 감점</li>
+    <li>예산을 넘거나, 왼손 사용자에게 비대칭(오른손용)인 마우스는 처음부터 제외</li>
+    <li>이 공식은 커뮤니티에서 쓰는 경험칙을 단순화한 값이라, 최종 선택 전에 직접 쥐어 보는 걸 추천해요.</li>
+  </ul>
+</details>
+{% endif %}
+{% endblock %}
