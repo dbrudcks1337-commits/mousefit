@@ -87,7 +87,7 @@ input[type=number] { width: 140px; }
 .ruler .dot b { position: absolute; top: -22px; left: 50%; transform: translateX(-50%); font-size: .75rem; color: var(--text); }
 .ruler .tick { position: absolute; top: 46px; font-size: .75rem; color: var(--muted); transform: translateX(-50%); }
 
-.result { display: grid; grid-template-columns: 70px 1fr 180px; gap: 18px; align-items: center; }
+.result { display: grid; grid-template-columns: 70px 1fr 160px; gap: 18px; align-items: center; }
 .result .rank { font-size: 1.8rem; font-weight: 800; color: var(--muted); text-align: center; }
 .result.first .rank { color: var(--accent-2); }
 .result h3 { margin: 0; }
@@ -117,3 +117,12 @@ tr:hover td { background: rgba(255,255,255,.02); }
 
 /* ===== 감도 변환기 ===== */
 .sens-out { font-size: 2.4rem; font-weight: 800; color: var(--accent-2); }
+
+/* 크기 적합도 표시 (점수 대신) */
+.fit { text-align: right; }
+.fit-label { font-size: 1.3rem; font-weight: 800; margin: 2px 0; }
+.fit-great .fit-label { color: var(--accent-2); }
+.fit-good .fit-label { color: #7dd3a8; }
+.fit-near .fit-label { color: var(--warn); }
+.fit-far .fit-label { color: #ff8a8a; }
+@media (max-width: 700px) { .fit { text-align: left; } }

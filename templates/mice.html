@@ -29,7 +29,7 @@
 <div class="card table-wrap" style="padding:8px 14px">
   <table>
     <thead>
-      <tr><th>비교</th><th>브랜드 · 모델</th><th>모양</th><th class="num">길이</th><th class="num">무게</th><th>연결</th><th class="num">판매가</th><th>가격대</th></tr>
+      <tr><th>비교</th><th>브랜드 · 모델</th><th>모양</th><th class="num">길이</th><th class="num">무게</th><th>연결</th><th class="num">폴링레이트</th><th class="num">배터리</th><th class="num">판매가</th><th>가격대</th></tr>
     </thead>
     <tbody>
       {% for m in mice %}
@@ -40,11 +40,13 @@
         <td class="num">{{ m.length_mm }}mm</td>
         <td class="num">{{ m.weight_g }}g</td>
         <td>{{ m.connection }}</td>
-        <td class="num">{{ m.price | won }}{% if m.price_check != '확인완료' %}<br><span class="badge warn small">확인 중</span>{% endif %}</td>
+        <td class="num">{{ '{:,}Hz'.format(m.polling_hz) if m.polling_hz else '-' }}</td>
+        <td class="num">{{ '{}mAh'.format(m.battery_mah) if m.battery_mah else '-' }}</td>
+        <td class="num">{{ m.price | won }}</td>
         <td>{{ m.tier or '-' }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="8" class="muted center">조건에 맞는 마우스가 없어요.</td></tr>
+      <tr><td colspan="10" class="muted center">조건에 맞는 마우스가 없어요.</td></tr>
       {% endfor %}
     </tbody>
   </table>

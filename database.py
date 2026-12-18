@@ -40,6 +40,8 @@ def init_db():
             weight_g    REAL NOT NULL,
             length_mm   REAL NOT NULL,
             connection  TEXT,
+            polling_hz  INTEGER,          -- 최대 폴링레이트(Hz)
+            battery_mah INTEGER,          -- 배터리 용량(mAh), 정보 없으면 NULL
             checked_date TEXT,
             note        TEXT
         );
@@ -62,12 +64,14 @@ def init_db():
     with open(CSV_PATH, encoding="utf-8") as f:
         for r in csv.DictReader(f):
             cur.execute(
-                "INSERT INTO mice VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO mice VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     int(r["id"]), r["brand"], r["model"],
                     to_int(r["price"]), to_int(r["list_price"]), r["price_check"],
                     r["tier"] or None, r["shape"], float(r["weight_g"]),
-                    float(r["length_mm"]), r["connection"], r["checked_date"], r["note"],
+                    float(r["length_mm"]), r["connection"],
+                    to_int(r["polling_hz"]), to_int(r["battery_mah"]),
+                    r["checked_date"], r["note"],
                 ),
             )
     conn.commit()

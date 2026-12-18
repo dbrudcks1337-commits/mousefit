@@ -13,7 +13,7 @@ import os
 from flask import Flask, redirect, render_template, request, url_for
 
 import database as db
-from recommender import GRIP_LABEL, WEIGHT_RANGE, recommend, size_label
+from recommender import GRIP_LABEL, HAND_PRESET, WEIGHT_RANGE, recommend, size_label
 
 app = Flask(__name__)
 db.init_db()  # 앱이 켜질 때 CSV → DB 적재
@@ -30,7 +30,7 @@ TIER_DESC = {
 @app.template_filter("won")
 def won(value):
     """숫자를 '25,900원' 형식으로 표시"""
-    return f"{value:,}원" if value else "가격 확인 중"
+    return f"{value:,}원" if value else "-"
 
 
 @app.route("/")
@@ -46,14 +46,19 @@ def diagnose():
 
     # 1) 입력값 읽기 + 검증
     form = request.form
-    try:
-        hand_cm = float(form.get("hand_length", ""))
-    except ValueError:
-        return render_template("diagnose.html", weight_range=WEIGHT_RANGE,
-                               error="손 길이를 숫자로 입력해 주세요.")
-    if not 13 <= hand_cm <= 25:
-        return render_template("diagnose.html", weight_range=WEIGHT_RANGE,
-                               error="손 길이는 13~25cm 사이로 입력해 주세요.")
+    hand_mode = form.get("hand_mode", "exact")
+    estimated = hand_mode in HAND_PRESET  # 대략적인 크기로 골랐는지
+    if estimated:
+        hand_cm = HAND_PRESET[hand_mode]
+    else:
+        try:
+            hand_cm = float(form.get("hand_length", ""))
+        except ValueError:
+            return render_template("diagnose.html", weight_range=WEIGHT_RANGE,
+                                   error="손 길이를 숫자로 입력해 주세요.")
+        if not 13 <= hand_cm <= 25:
+            return render_template("diagnose.html", weight_range=WEIGHT_RANGE,
+                                   error="손 길이는 13~25cm 사이로 입력해 주세요.")
     grip = form.get("grip", "claw")
     hand = form.get("hand", "right")
     budget = int(form.get("budget") or 0) or None
@@ -71,6 +76,7 @@ def diagnose():
         "result.html",
         r=result,
         hand_cm=hand_cm,
+        estimated=estimated,
         size_label=size_label(hand_cm),
         grip_label=GRIP_LABEL[grip],
         hand=hand,

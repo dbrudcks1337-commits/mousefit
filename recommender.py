@@ -3,7 +3,7 @@
 1) 손 길이와 그립으로 '적정 마우스 길이'를 계산한다. (ideal_length 함수)
 2) 예산·손잡이(왼손)·연결 방식 같은 '꼭 지켜야 하는 조건'으로 후보를 거른다.
 3) 남은 후보에 100점 만점 점수를 매겨 높은 순으로 보여준다.
-   - 크기 적합도 60점 : 적정 길이와 실제 길이의 차이가 작을수록 높음
+   - 크기 적합도 60점 : 적정 길이와 똑같으면 60점, 1mm 차이마다 4점 감점
    - 모양 선호   20점 : 원하는 모양(대칭/비대칭)과 같으면 만점
    - 무게 선호   20점 : 원하는 무게 구간에 들어가면 만점, 벗어날수록 감점
 
@@ -32,7 +32,11 @@ WEIGHT_RANGE = {
     "any": (0, 200, "상관없음"),
 }
 
-TOLERANCE_MM = 3  # 적정 길이 ±3mm 안이면 크기 점수 만점
+# '작은 편/보통/큰 편'을 고른 경우 계산에 쓰는 대표 손 길이(cm)
+HAND_PRESET = {"small": 16.5, "medium": 18.25, "large": 20.0}
+
+TOLERANCE_MM = 3          # 적정 길이 ±3mm 를 '잘 맞는 범위'로 안내
+SIZE_PENALTY_PER_MM = 4   # 적정 길이에서 1mm 멀어질 때마다 크기 점수 감점
 
 
 def ideal_length(hand_cm, grip):
@@ -48,16 +52,28 @@ def size_label(hand_cm):
     return "큰 손"
 
 
+def fit_label(diff):
+    """적정 길이와의 차이(mm)를 사람이 읽기 쉬운 적합도로 바꾼다. (화면에는 점수 대신 이것을 표시)"""
+    if abs(diff) <= 1:
+        return "매우 잘 맞음", "great"
+    if abs(diff) <= TOLERANCE_MM:
+        return "잘 맞음", "good"
+    if diff > 0:
+        return ("조금 커요", "near") if diff <= 7 else ("커요", "far")
+    return ("조금 작아요", "near") if diff >= -7 else ("작아요", "far")
+
+
 def score_mouse(m, ideal, shape_pref, weight_pref):
     """마우스 한 개의 점수와 항목별 점수, 설명 문장을 돌려준다."""
     reasons = []
 
-    # 1. 크기 (60점): ±3mm 안이면 60점, 그 밖으로 1mm 멀어질 때마다 6점 감점
+    # 1. 크기 (60점): 적정 길이와 같으면 60점, 1mm 차이마다 4점 감점 (15mm 이상 차이 나면 0점)
     diff = m["length_mm"] - ideal
-    over = max(0, abs(diff) - TOLERANCE_MM)
-    size_score = max(0, 60 - over * 6)
-    if abs(diff) <= TOLERANCE_MM:
-        reasons.append(f"길이 {m['length_mm']:g}mm로 적정 길이({ideal:g}mm)에 딱 맞아요")
+    size_score = max(0, 60 - abs(diff) * SIZE_PENALTY_PER_MM)
+    if abs(diff) <= 1:
+        reasons.append(f"길이 {m['length_mm']:g}mm로 적정 길이({ideal:g}mm)와 거의 같아요")
+    elif abs(diff) <= TOLERANCE_MM:
+        reasons.append(f"길이 {m['length_mm']:g}mm로 적정 범위(±{TOLERANCE_MM}mm) 안에 있어요")
     elif diff > 0:
         reasons.append(f"적정 길이보다 {diff:.1f}mm 길어요")
     else:
@@ -70,6 +86,7 @@ def score_mouse(m, ideal, shape_pref, weight_pref):
             reasons.append(f"원하시는 {m['shape']}형이에요")
     else:
         shape_score = 0
+        reasons.append(f"원하시는 모양은 아니에요({m['shape']}형)")
 
     # 3. 무게 (20점): 구간 안이면 20점, 벗어난 1g마다 2점 감점
     lo, hi, label = WEIGHT_RANGE[weight_pref]
@@ -81,9 +98,13 @@ def score_mouse(m, ideal, shape_pref, weight_pref):
     else:
         gap = (lo - w) if w < lo else (w - hi + 1)
         weight_score = max(0, 20 - gap * 2)
+        reasons.append(f"{w:g}g으로 원하시는 무게보다 {'가벼워요' if w < lo else '무거워요'}")
 
     total = round(size_score + shape_score + weight_score, 1)
+    label, level = fit_label(diff)
     return {
+        "fit": label,
+        "fit_level": level,
         "total": total,
         "size": round(size_score, 1),
         "shape": shape_score,
